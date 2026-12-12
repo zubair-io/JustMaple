@@ -31,6 +31,12 @@ import SwiftUI
           made.selectedNotebook = String(open[..<slash])
           await made.reloadPages()
           made.selectedPage = String(open)
+          made.path = [String(open[..<slash])]
+        }
+        // SIMCTL_CHILD_JM_TAP="Notebook" does what tapping that notebook's stack does.
+        if let name = ProcessInfo.processInfo.environment["JM_TAP"] {
+          await made.start()
+          await made.open(notebook: name)
         }
         #endif
       }

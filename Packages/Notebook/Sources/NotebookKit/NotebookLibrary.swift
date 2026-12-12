@@ -107,6 +107,18 @@ public actor NotebookLibrary {
     Frontmatter.split(text).body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
+  /// The first pages of a stack starting at `top`, drawn as the notebook's paper stack.
+  public func previews(of notebook: String, top: String? = nil, count: Int = 4) throws -> [PagePreview] {
+    let order = try stack(of: notebook)
+    let start = top.flatMap { id in order.firstIndex { $0.pageID == id || $0.id == id } } ?? 0
+    let pages = Array((order[start...] + order[..<start]).prefix(count))
+    return pages.map { page in
+      let head = (try? readHead(page.url)) ?? ""
+      let (front, body) = Frontmatter.split(head)
+      return PagePreview(page: page, paper: front.value("paper"), lines: PagePreview.lines(of: body))
+    }
+  }
+
   // MARK: Pages
 
   /// Makes a new memo page with its frontmatter, named `title` (a number is added on a clash).

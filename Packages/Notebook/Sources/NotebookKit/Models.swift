@@ -32,6 +32,30 @@ public struct NotebookPage: Hashable, Identifiable, Sendable {
   }
 }
 
+/// What a page looks like from across the room: its title, its paper, and how long
+/// each of its first lines of text is (0…1 of the page's width).
+public struct PagePreview: Hashable, Identifiable, Sendable {
+  public let page: NotebookPage
+  /// The memo's paper (`plain`, `dots`, `lined`, `grid`), as the editor saves it.
+  public let paper: String?
+  public let lines: [Double]
+  public var id: String { page.id }
+
+  /// The first lines of text, without ink and other fenced blocks, as widths.
+  static func lines(of body: String, limit: Int = 9) -> [Double] {
+    var widths: [Double] = []
+    var fenced = false
+    for raw in body.split(separator: "\n", omittingEmptySubsequences: false) {
+      let line = raw.trimmingCharacters(in: .whitespaces)
+      if line.hasPrefix("```") { fenced.toggle(); continue }
+      if fenced || line.isEmpty || line.hasPrefix("<!--") { continue }
+      widths.append(min(1, max(0.18, Double(line.count) / 42)))
+      if widths.count == limit { break }
+    }
+    return widths
+  }
+}
+
 /// A page's bytes as read from disk, and their SHA-256 (lowercase hex).
 public struct PageFile: Hashable, Sendable {
   public let content: String

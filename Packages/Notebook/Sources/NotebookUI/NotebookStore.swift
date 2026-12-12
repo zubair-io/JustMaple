@@ -16,13 +16,12 @@ public final class NotebookStore {
   /// The last thing that went wrong, in words; cleared by the next success.
   public var problem: String?
 
-  public var selectedNotebook: String? {
-    didSet {
-      guard selectedNotebook != oldValue else { return }
-      pages = []
-      selectedPage = nil
-      Task { await reloadPages() }
-    }
+  public var selectedNotebook: String?
+  /// Each notebook's paper stack, from the page it opens on.
+  public private(set) var previews: [String: [PagePreview]] = [:]
+  /// The screens open over the notebooks: the notebook whose page is shown.
+  public var path: [String] = [] {
+    didSet { if path.isEmpty && !oldValue.isEmpty { selectedPage = nil } }
   }
   public var selectedPage: NotebookPage.ID? {
     didSet { if selectedPage != oldValue { openSelected() } }
@@ -57,15 +56,39 @@ public final class NotebookStore {
   public func start() async {
     watcher?.start()
     await reloadNotebooks()
-    if selectedNotebook == nil { selectedNotebook = notebooks.first?.name }
   }
 
   public func reloadNotebooks() async {
     do {
-      notebooks = try await library.notebooks()
+      let found = try await library.notebooks()
+      var stacks: [String: [PagePreview]] = [:]
+      for notebook in found {
+        stacks[notebook.name] = (try? await library.previews(of: notebook.name, top: lastPage(in: notebook.name))) ?? []
+      }
+      notebooks = found
+      previews = stacks
       problem = nil
     } catch { problem = error.localizedDescription }
     loaded = true
+  }
+
+  /// Opens a notebook straight onto a page: the one last open in it, or its first.
+  public func open(notebook name: String) async {
+    selectedNotebook = name
+    await reloadPages()
+    let remembered = lastPage(in: name).flatMap { id in pages.first { $0.pageID == id } }
+    guard let page = remembered ?? pages.first else { return }
+    selectedPage = page.id
+    path = [name]
+  }
+
+  private func lastPage(in notebook: String) -> String? {
+    UserDefaults.standard.string(forKey: "jm.lastPage." + notebook)
+  }
+
+  private func remember(_ page: NotebookPage) {
+    guard let id = page.pageID else { return }
+    UserDefaults.standard.set(id, forKey: "jm.lastPage." + page.notebook)
   }
 
   public func reloadPages() async {
@@ -99,7 +122,7 @@ public final class NotebookStore {
     do {
       let made = try await library.createNotebook(named: name)
       await reloadNotebooks()
-      selectedNotebook = made.name
+      await open(notebook: made.name)
     } catch { problem = error.localizedDescription }
   }
 
@@ -121,9 +144,14 @@ public final class NotebookStore {
   public func trash(_ page: NotebookPage) async {
     do {
       if selectedPage == page.id { selectedPage = nil }
+      let at = pages.firstIndex { $0.id == page.id } ?? 0
       try await library.trash(page)
       await reloadPages()
       await reloadNotebooks()
+      // Full screen, the page after it (or before, at the end) takes its place.
+      if !path.isEmpty, selectedPage == nil, !pages.isEmpty {
+        selectedPage = pages[min(at, pages.count - 1)].id
+      }
     } catch { problem = error.localizedDescription }
   }
 
@@ -154,6 +182,7 @@ public final class NotebookStore {
       if selectedNotebook != found.notebook {
         selectedNotebook = found.notebook
         await reloadPages()
+        path = [found.notebook]
       }
       selectedPage = found.id
       return true
@@ -167,6 +196,7 @@ public final class NotebookStore {
       return
     }
     // A rename keeps the same page (same id in its frontmatter): keep its editor.
+    remember(page)
     if let session, session.page.pageID != nil, session.page.pageID == page.pageID {
       session.follow(page)
       return
