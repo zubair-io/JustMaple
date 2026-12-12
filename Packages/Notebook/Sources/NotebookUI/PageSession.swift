@@ -1,0 +1,107 @@
+// PageSession.swift: one open page: what the editor was given, what is on disk, and the
+// saves between them. Saves run one at a time, in order.
+
+import Foundation
+import NotebookKit
+import Observation
+
+@MainActor @Observable
+public final class PageSession: Identifiable {
+  public let id = UUID()
+  public private(set) var page: NotebookPage
+  /// Shown under the title: "Saved a copy: …", or a failure in words.
+  public private(set) var status: String?
+  @ObservationIgnored weak var store: NotebookStore?
+  /// The version this session last read or wrote. A disk version that differs came
+  /// from elsewhere.
+  @ObservationIgnored private(set) var expected: String?
+  @ObservationIgnored private var queue: Task<Void, Never>?
+  /// Tells the editor about a new version from elsewhere: content and its SHA-256.
+  @ObservationIgnored var onReload: ((PageFile) -> Void)?
+  /// Tells the editor its place in the stack changed.
+  @ObservationIgnored var onPlace: (() -> Void)?
+
+  init(page: NotebookPage, store: NotebookStore) {
+    self.page = page
+    self.store = store
+  }
+
+  var library: NotebookLibrary? { store?.library }
+
+  /// The page's folder as the editor addresses images: `jm:<notebook>/<folder>`.
+  var folderAddress: String {
+    page.folder.isEmpty ? "jm:" + page.notebook : "jm:" + page.notebook + "/" + page.folder
+  }
+
+  func open() async throws -> PageFile {
+    guard let library else { throw CancellationError() }
+    let file = try await library.read(page)
+    expected = file.sha256
+    return file
+  }
+
+  /// Queues a save of what the editor holds.
+  func save(_ content: String) {
+    let previous = queue
+    queue = Task { @MainActor [weak self] in
+      await previous?.value
+      await self?.write(content)
+    }
+  }
+
+  /// Waits for saves on their way.
+  func settle() async { await queue?.value }
+
+  private func write(_ content: String) async {
+    guard let library, let expected else { return }
+    do {
+      let saved = try await library.save(content, to: page, expected: expected)
+      self.expected = saved.file.sha256
+      status = saved.keptCopy.map { "Changed elsewhere too: that version is kept as “\($0.title)”." }
+        ?? (status?.hasPrefix("Changed elsewhere") == true ? status : nil)
+      let wasLast = store?.pages.last?.id == page.id
+      await store?.saved(page)
+      if wasLast { onPlace?() }
+    } catch {
+      status = "Not saved: \(error.localizedDescription)"
+    }
+  }
+
+  func rename(to title: String) async throws -> NotebookPage {
+    await settle()
+    guard let library else { throw CancellationError() }
+    let renamed = try await library.rename(page, to: title)
+    page = renamed
+    await store?.renamed(renamed)
+    return renamed
+  }
+
+  /// The page moved or was renamed (here or elsewhere): follow it.
+  func follow(_ page: NotebookPage) {
+    self.page = page
+  }
+
+  /// A file changed outside the app: when it is this page, the editor shows the new version.
+  func externalChange() async {
+    await settle()
+    guard let library, let file = try? await library.read(page), file.sha256 != expected else { return }
+    expected = file.sha256
+    onReload?(file)
+    onPlace?()
+  }
+
+  /// Where the page is in its stack, and its neighbours' titles and text (for the footer
+  /// "Page 2 of 5" and the page under an edge drag).
+  func place() async -> [String: Any] {
+    guard let store, let library else { return [:] }
+    let stack = store.pages
+    guard let at = stack.firstIndex(where: { $0.id == page.id }) else { return ["at": 1, "of": 1] }
+    func neighbour(_ index: Int) async -> Any {
+      guard stack.indices.contains(index) else { return NSNull() }
+      let other = stack[index]
+      let content = (try? await library.read(other).content) ?? ""
+      return ["title": other.title, "content": content]
+    }
+    return ["at": at + 1, "of": stack.count, "previous": await neighbour(at - 1), "next": await neighbour(at + 1)]
+  }
+}

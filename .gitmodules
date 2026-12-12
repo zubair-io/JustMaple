@@ -1,0 +1,4 @@
+[submodule "vendor/maple"]
+	path = vendor/maple
+	url = https://github.com/zubair-io/Maple.git
+	shallow = true

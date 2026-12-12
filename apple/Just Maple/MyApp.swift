@@ -1,9 +1,39 @@
+import NotebookUI
 import SwiftUI
 
-@main struct MyApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
+@main struct JustMapleApp: App {
+  @State private var store: NotebookStore?
+
+  init() {
+    NotebookFonts.register()
+    #if os(iOS)
+    NotebookFonts.styleNavigationBars()
+    #endif
+  }
+
+  var body: some Scene {
+    WindowGroup {
+      Group {
+        if let store {
+          NotebookHome(store: store)
+        } else {
+          Color.clear
         }
+      }
+      .task {
+        guard store == nil else { return }
+        let made = await NotebookStore.iCloud(container: "iCloud.app.justmaple.justmaple")
+        store = made
+        #if DEBUG
+        // Screenshots and checks: SIMCTL_CHILD_JM_OPEN="Notebook/Page.md" opens a page.
+        if let open = ProcessInfo.processInfo.environment["JM_OPEN"], let slash = open.firstIndex(of: "/") {
+          await made.start()
+          made.selectedNotebook = String(open[..<slash])
+          await made.reloadPages()
+          made.selectedPage = String(open)
+        }
+        #endif
+      }
     }
+  }
 }
