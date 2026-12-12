@@ -1,0 +1,8 @@
+.DS_Store
+xcuserdata/
+DerivedData/
+.build/
+.swiftpm/
+# Local notes kept beside the repo, never published
+/*.md
+!/README.md
