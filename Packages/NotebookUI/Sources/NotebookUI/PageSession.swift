@@ -91,17 +91,16 @@ public final class PageSession: Identifiable {
   }
 
   /// Where the page is in its stack, and its neighbours' titles and text (for the footer
-  /// "Page 2 of 5" and the page under an edge drag).
-  func place() async -> [String: Any] {
-    guard let store, let library else { return [:] }
+  /// "2 of 5" and the page under an edge drag).
+  func place() async -> (at: Int, of: Int, previous: (title: String, content: String)?, next: (title: String, content: String)?) {
+    guard let store, let library else { return (1, 1, nil, nil) }
     let stack = store.pages
-    guard let at = stack.firstIndex(where: { $0.id == page.id }) else { return ["at": 1, "of": 1] }
-    func neighbour(_ index: Int) async -> Any {
-      guard stack.indices.contains(index) else { return NSNull() }
+    guard let at = stack.firstIndex(where: { $0.id == page.id }) else { return (1, 1, nil, nil) }
+    func neighbour(_ index: Int) async -> (title: String, content: String)? {
+      guard stack.indices.contains(index) else { return nil }
       let other = stack[index]
-      let content = (try? await library.read(other).content) ?? ""
-      return ["title": other.title, "content": content]
+      return (other.title, (try? await library.read(other).content) ?? "")
     }
-    return ["at": at + 1, "of": stack.count, "previous": await neighbour(at - 1), "next": await neighbour(at + 1)]
+    return (at + 1, stack.count, await neighbour(at - 1), await neighbour(at + 1))
   }
 }

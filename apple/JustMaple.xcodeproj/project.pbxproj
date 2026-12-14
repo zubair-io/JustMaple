@@ -96,7 +96,7 @@
 			);
 			mainGroup = 000000000000000000000001;
 			packageReferences = (
-				000000000000000000000300 /* XCLocalSwiftPackageReference "../Packages/Notebook" */,
+				000000000000000000000300 /* XCLocalSwiftPackageReference "../Packages/NotebookUI" */,
 			);
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 90;
@@ -388,16 +388,16 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		000000000000000000000300 /* XCLocalSwiftPackageReference "../Packages/Notebook" */ = {
+		000000000000000000000300 /* XCLocalSwiftPackageReference "../Packages/NotebookUI" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ../Packages/Notebook;
+			relativePath = ../Packages/NotebookUI;
 		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		000000000000000000000310 /* NotebookUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 000000000000000000000300 /* XCLocalSwiftPackageReference "../Packages/Notebook" */;
+			package = 000000000000000000000300 /* XCLocalSwiftPackageReference "../Packages/NotebookUI" */;
 			productName = NotebookUI;
 		};
 /* End XCSwiftPackageProductDependency section */
