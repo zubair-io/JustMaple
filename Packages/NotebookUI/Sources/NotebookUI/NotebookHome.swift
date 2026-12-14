@@ -6,6 +6,7 @@
 
 import MapleUI
 import NotebookKit
+import NotebookPaper
 import SwiftUI
 
 public struct NotebookHome: View {
@@ -25,6 +26,7 @@ public struct NotebookHome: View {
         }
     }
     .tint(Airport.ink)
+    .environment(\.paperStyle, PaperStyle(paper: Airport.base, ink: Airport.ink, edge: Airport.ink.opacity(0.16), dashedEdge: Airport.ink3))
     .alert("New notebook", isPresented: $naming) {
       TextField("Name", text: $newName)
       Button("Cancel", role: .cancel) { newName = "" }
@@ -53,7 +55,7 @@ struct NotebookShelf: View {
         ForEach(store.notebooks) { notebook in
           Button { Task { await store.open(notebook: notebook.name) } } label: {
             VStack(alignment: .leading, spacing: 12) {
-              PaperStack(pages: store.previews[notebook.name] ?? [])
+              NotebookCover(pages: store.previews[notebook.name] ?? [])
                 .zoomSource(notebook.name, in: zoom)
               VStack(alignment: .leading, spacing: 2) {
                 Text(notebook.name).airport(Airport.T.heading).foregroundStyle(Airport.ink1)
@@ -71,7 +73,7 @@ struct NotebookShelf: View {
         if store.loaded && store.notebooks.isEmpty {
           Button { naming = true } label: {
             VStack(alignment: .leading, spacing: 12) {
-              PaperStack(pages: [])
+              NotebookCover(pages: [])
               VerbHeading(verb: "Make", object: "a notebook")
             }
           }
@@ -95,27 +97,13 @@ struct NotebookShelf: View {
 
 /// A notebook from across the room: its first pages, fanned a little, the page it
 /// opens on at the top (the memo-pages "notebook as a stack of pages" design).
-struct PaperStack: View {
+struct NotebookCover: View {
   let pages: [PagePreview]
-  /// The sheets behind the top one tilt a little each way, as in the mockup.
-  private static let tilts: [Double] = [0, 1.6, -1.4, 2.4]
-  private static let offsets: [CGSize] = [.zero, CGSize(width: 6, height: 4), CGSize(width: 10, height: 8), CGSize(width: 14, height: 12)]
 
   var body: some View {
-    let sheets = Array(pages.prefix(4).enumerated())
-    ZStack(alignment: .topLeading) {
-      if sheets.isEmpty {
-        Sheet(preview: nil)
-      }
-      ForEach(sheets.reversed(), id: \.element.id) { index, page in
-        Sheet(preview: page, top: index == 0)
-          .rotationEffect(.degrees(Self.tilts[index]))
-          .offset(Self.offsets[index])
-      }
+    PaperStack(count: pages.count, lay: .fanned) { index in
+      Sheet(preview: pages.isEmpty ? nil : pages[index], top: index == 0)
     }
-    .aspectRatio(270.0 / 356.0, contentMode: .fit)
-    .padding(.trailing, 14)
-    .padding(.bottom, 12)
   }
 }
 
@@ -128,9 +116,7 @@ struct Sheet: View {
     GeometryReader { size in
       let scale = size.size.width / 270
       ZStack(alignment: .topLeading) {
-        Rectangle().fill(Airport.base)
-        Paper(kind: preview?.paper ?? "lined", spacing: 14 * scale)
-          .padding(.top, 50 * scale)
+        PaperSheet(Paper(kind: preview?.paper ?? "lined", spacing: 14 * scale), inset: 50 * scale)
         HStack {
           Rectangle().fill(Airport.ink.opacity(0.06)).frame(width: 1)
           Spacer()
@@ -152,48 +138,10 @@ struct Sheet: View {
         .padding(.horizontal, 34 * scale)
         .padding(.top, 28 * scale)
       }
-      .clipShape(RoundedRectangle(cornerRadius: 4))
-      .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Airport.ink.opacity(0.16), lineWidth: 1))
+      .clipShape(RoundedRectangle(cornerRadius: PaperSheet.corner))
     }
     .aspectRatio(270.0 / 356.0, contentMode: .fit)
     .accessibilityHidden(!top)
-  }
-}
-
-/// Lined, dotted, squared or plain paper.
-struct Paper: View {
-  let kind: String
-  let spacing: CGFloat
-
-  var body: some View {
-    Canvas { context, size in
-      let ink = Color.primary
-      switch kind {
-      case "plain": return
-      case "dots":
-        var y = spacing
-        while y < size.height {
-          var x = spacing
-          while x < size.width {
-            context.fill(Path(ellipseIn: CGRect(x: x - 0.6, y: y - 0.6, width: 1.2, height: 1.2)), with: .color(ink.opacity(0.2)))
-            x += spacing
-          }
-          y += spacing
-        }
-      case "grid":
-        var path = Path()
-        var y: CGFloat = 0
-        while y < size.height { path.addRect(CGRect(x: 0, y: y, width: size.width, height: 0.5)); y += spacing }
-        var x: CGFloat = 0
-        while x < size.width { path.addRect(CGRect(x: x, y: 0, width: 0.5, height: size.height)); x += spacing }
-        context.fill(path, with: .color(ink.opacity(0.07)))
-      default:
-        var path = Path()
-        var y = spacing
-        while y < size.height { path.addRect(CGRect(x: 0, y: y, width: size.width, height: 0.5)); y += spacing }
-        context.fill(path, with: .color(ink.opacity(0.08)))
-      }
-    }
   }
 }
 

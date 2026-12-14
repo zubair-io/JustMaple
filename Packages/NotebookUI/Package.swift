@@ -21,7 +21,7 @@ let package = Package(
       name: "NotebookUI",
       dependencies: [
         .product(name: "NotebookKit", package: "Notebook"),
-        .product(name: "NotebookEditor", package: "Notebook"),
+        .product(name: "NotebookEditor", package: "Notebook"), .product(name: "NotebookPaper", package: "Notebook"),
         .product(name: "MapleUI", package: "MapleUI"),
       ],
       resources: [.copy("Resources/Fonts")],

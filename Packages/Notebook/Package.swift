@@ -7,6 +7,8 @@
 //   in Japanese Maple), the page stack and a store over any folder. Foundation only.
 // - NotebookEditor: the TipTap page in a web view (PageBridge). Each app subclasses
 //   the bridge to read and write its pages where it keeps them.
+// - NotebookPaper: pages drawn as paper, and paper stacks (SwiftUI only; colours come
+//   from each app's theme).
 
 import PackageDescription
 
@@ -16,6 +18,7 @@ let package = Package(
   products: [
     .library(name: "NotebookKit", targets: ["NotebookKit"]),
     .library(name: "NotebookEditor", targets: ["NotebookEditor"]),
+    .library(name: "NotebookPaper", targets: ["NotebookPaper"]),
   ],
   targets: [
     .target(name: "NotebookKit", swiftSettings: [.swiftLanguageMode(.v5)]),
@@ -24,6 +27,7 @@ let package = Package(
       resources: [.copy("Resources/NotebookEditor")],
       swiftSettings: [.swiftLanguageMode(.v5)]
     ),
+    .target(name: "NotebookPaper", swiftSettings: [.swiftLanguageMode(.v5)]),
     .testTarget(name: "NotebookKitTests", dependencies: ["NotebookKit"]),
     .testTarget(name: "NotebookEditorTests", dependencies: ["NotebookEditor"]),
   ]
