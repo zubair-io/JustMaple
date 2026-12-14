@@ -7,6 +7,9 @@
 //   in Japanese Maple), the page stack and a store over any folder. Foundation only.
 // - NotebookEditor: the TipTap page in a web view (PageBridge). Each app subclasses
 //   the bridge to read and write its pages where it keeps them.
+// - NotebookRecording: a recording's audio on the device before anything else happens
+//   to it (RecordingJournal, in 2 s pieces from PageAudioWriter), so a recording is
+//   never lost (Japanese Maple issue #97).
 // - NotebookPaper: pages drawn as paper, and paper stacks (SwiftUI only; colours come
 //   from each app's theme).
 
@@ -19,6 +22,7 @@ let package = Package(
     .library(name: "NotebookKit", targets: ["NotebookKit"]),
     .library(name: "NotebookEditor", targets: ["NotebookEditor"]),
     .library(name: "NotebookPaper", targets: ["NotebookPaper"]),
+    .library(name: "NotebookRecording", targets: ["NotebookRecording"]),
   ],
   targets: [
     .target(name: "NotebookKit", swiftSettings: [.swiftLanguageMode(.v5)]),
@@ -28,6 +32,8 @@ let package = Package(
       swiftSettings: [.swiftLanguageMode(.v5)]
     ),
     .target(name: "NotebookPaper", swiftSettings: [.swiftLanguageMode(.v5)]),
+    .target(name: "NotebookRecording", swiftSettings: [.swiftLanguageMode(.v5)]),
+    .testTarget(name: "NotebookRecordingTests", dependencies: ["NotebookRecording"]),
     .testTarget(name: "NotebookKitTests", dependencies: ["NotebookKit"]),
     .testTarget(name: "NotebookEditorTests", dependencies: ["NotebookEditor"]),
   ]
