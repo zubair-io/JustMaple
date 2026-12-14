@@ -39,7 +39,7 @@ public struct PageEditor: PageRepresentable {
   }
 }
 
-/// The page editor on one file. Recording and chat aren't in Just Maple yet.
+/// The page editor on one file. Chat isn't in Just Maple yet.
 @MainActor
 public final class FilePageBridge: PageBridge {
   private let session: PageSession
@@ -60,6 +60,8 @@ public final class FilePageBridge: PageBridge {
     Task { @MainActor in
       await settle()
       await session.settle()
+      self.recorderWatch?.cancel()
+      self.recorderWatch = nil
       super.dismantle(view)
     }
   }
@@ -114,8 +116,101 @@ public final class FilePageBridge: PageBridge {
     return try await library.insertImage(bytes, extension: ext, beside: session.page)
   }
 
+  // MARK: Recording: the app's recorder (PageRecorder), as in Japanese Maple.
+
   public override func record(_ type: String, _ body: [String: Any]) async throws -> Any {
-    throw NotYet(feature: "Recording")
+    let page = session.page
+    switch type {
+    case "recordStart":
+      let live = try await PageRecorder.shared.start(notebook: page.notebook, folder: page.folder)
+      followRecorder()
+      return Self.recording(live)
+    case "recordStop":
+      do {
+        let (id, done) = try await PageRecorder.shared.stop()
+        return ["id": id, "src": done.src, "duration": done.duration] as [String: Any]
+      } catch PageRecorder.RecorderError.waiting {
+        // Safe on this device and still being saved: not a failure the page reports.
+        return ["waiting": true] as [String: Any]
+      }
+    case "recordState":
+      // A block that waits for audio this page's recorder is not making: where it stands.
+      if body["ask"] as? String == "status" {
+        guard let id = body["id"] as? String else { throw URLError(.badURL) }
+        guard let done = PageRecorder.shared.known(id) else { return NSNull() }
+        return ["chunks": 1, "seconds": done.duration, "idleMs": 0, "src": done.src] as [String: Any]
+      }
+      // Pieces kept by a server: Just Maple has none, its pieces are all on this device.
+      if body["ask"] as? String == "keep" { throw URLError(.unsupportedURL) }
+      if let library = session.library { PageRecorder.shared.resume(library: library) }
+      followRecorder()
+      return Self.recorderState()
+    case "recordSettled":
+      guard let id = body["id"] as? String else { throw URLError(.badURL) }
+      PageRecorder.shared.settled(id)
+      return NSNull()
+    case "recordTranscript":
+      // `jm:<notebook>/<folder>/assets/<hash>.m4a`
+      guard let address = body["address"] as? String, address.hasPrefix("jm:"), let library = session.library else {
+        throw URLError(.badURL)
+      }
+      let parts = address.dropFirst(3).split(separator: "/").map(String.init)
+      guard parts.count >= 2 else { throw URLError(.badURL) }
+      let src = parts.suffix(2).joined(separator: "/")
+      switch await PageTranscriber.shared.state(notebook: parts[0], src: src, in: library) {
+      case .ready(let text): return ["state": "ready", "text": text] as [String: Any]
+      case .pending: return ["state": "pending", "text": NSNull()] as [String: Any]
+      case .none:
+        // Made on the device: start it now if it was never made (an older recording).
+        PageTranscriber.shared.transcribe(notebook: parts[0], folder: parts.dropFirst().dropLast(2).joined(separator: "/"),
+                                          src: src, in: library)
+        return ["state": "pending", "text": NSNull()] as [String: Any]
+      }
+    default: throw URLError(.unsupportedURL)
+    }
+  }
+
+  private var recorderWatch: Task<Void, Never>?
+
+  /// Tells the page how the app's recording is going whenever it changes (and four
+  /// times a second while it runs), so a page opened mid-recording shows it too.
+  private func followRecorder() {
+    guard recorderWatch == nil else { return }
+    recorderWatch = Task { @MainActor [weak self] in
+      while !Task.isCancelled {
+        guard let self, !self.isDismantled, self.view != nil else { return }
+        self.send("notebookrecording", detail: Self.recorderState())
+        if PageRecorder.shared.busy {
+          try? await Task.sleep(for: .milliseconds(250))
+        } else {
+          await withCheckedContinuation { (resume: CheckedContinuation<Void, Never>) in
+            withObservationTracking {
+              _ = PageRecorder.shared.live
+              _ = PageRecorder.shared.finished
+              _ = PageRecorder.shared.stopping
+              _ = PageRecorder.shared.pending
+            } onChange: { resume.resume() }
+          }
+        }
+      }
+    }
+  }
+
+  private static func recording(_ live: PageRecorder.Live) -> [String: Any] {
+    ["id": live.id, "title": live.title, "startedAt": live.startedAt.timeIntervalSince1970 * 1000]
+  }
+
+  private static func recorderState() -> [String: Any] {
+    let recorder = PageRecorder.shared
+    return [
+      "live": recorder.live.map(recording) ?? NSNull(),
+      "elapsed": recorder.elapsed,
+      "levels": recorder.levels,
+      "stopping": recorder.stopping,
+      "finished": recorder.finished.mapValues { ["src": $0.src, "duration": $0.duration] as [String: Any] },
+      // On this device, not in the notebook yet: true once writing it there failed.
+      "pending": recorder.pending,
+    ]
   }
 
   public override func openChat() throws { throw NotYet(feature: "Chat") }

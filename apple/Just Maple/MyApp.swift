@@ -24,6 +24,9 @@ import SwiftUI
         guard store == nil else { return }
         let made = await NotebookStore.iCloud(container: "iCloud.app.justmaple.justmaple")
         store = made
+        // A recording the last run did not finish (the app was stopped mid-recording, or
+        // the notebook could not be written) goes into its notebook now.
+        PageRecorder.shared.resume(library: made.library)
         #if DEBUG
         // Screenshots and checks: SIMCTL_CHILD_JM_OPEN="Notebook/Page.md" opens a page.
         if let open = ProcessInfo.processInfo.environment["JM_OPEN"], let slash = open.firstIndex(of: "/") {

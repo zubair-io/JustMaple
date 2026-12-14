@@ -206,9 +206,21 @@ public actor NotebookLibrary {
   /// Saves a pasted image in `assets/` beside the page, named by its content hash
   /// (`asset-hash.ts`: six hex digits, two more on a clash). Returns its Markdown path.
   public func insertImage(_ bytes: Data, extension ext: String, beside page: NotebookPage) throws -> String {
+    try insertAsset(bytes, extension: ext, in: page.url.deletingLastPathComponent())
+  }
+
+  /// Adds a file (an image, a recording's audio) to the `assets` folder of a folder in a
+  /// notebook (`folder` is "" at the notebook's top); returns its path from that folder,
+  /// `assets/<hash>.<ext>`. The same bytes twice are one file.
+  public func insertAsset(_ bytes: Data, extension ext: String, notebook: String, folder: String) throws -> String {
+    guard files.fileExists(atPath: notebookURL(notebook).path) else { throw NotebookError.notFound(notebook) }
+    return try insertAsset(bytes, extension: ext, in: folderURL(notebook: notebook, folder: folder))
+  }
+
+  private func insertAsset(_ bytes: Data, extension ext: String, in directory: URL) throws -> String {
     let safeExtension = ext.lowercased().filter { $0.isLetter || $0.isNumber }
     guard !safeExtension.isEmpty else { throw NotebookError.invalidName(ext) }
-    let assets = page.url.deletingLastPathComponent().appendingPathComponent("assets", isDirectory: true)
+    let assets = directory.appendingPathComponent("assets", isDirectory: true)
     try files.createDirectory(at: assets, withIntermediateDirectories: true)
     let digest = PageFile.digest(bytes)
     var length = 6
@@ -224,6 +236,41 @@ public actor NotebookLibrary {
       return "assets/" + name
     }
     throw NotebookError.exists("assets/" + digest)
+  }
+
+  // MARK: Transcripts
+
+  /// A recording's transcript is kept beside its notebook, in `.maple/transcripts/<name>.json`
+  /// (`<name>` = the audio's file name without its extension), as Japanese Maple's server
+  /// keeps it: `{"text": …, "segments": [{"start", "end", "text"}]}`. A dot folder, so
+  /// nothing lists it as a page.
+  public func transcript(notebook: String, audio: String) throws -> Data? {
+    let url = try transcriptURL(notebook: notebook, audio: audio)
+    return try? coordinatedRead(url) { try Data(contentsOf: $0) }
+  }
+
+  public func saveTranscript(_ json: Data, notebook: String, audio: String) throws {
+    let url = try transcriptURL(notebook: notebook, audio: audio)
+    try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try coordinatedWrite(url) { url in try json.write(to: url, options: .atomic) }
+  }
+
+  /// The audio's file on disk, by its path from the root.
+  public func url(at components: [String]) -> URL? {
+    let clean = components.filter { !$0.isEmpty && $0 != "." }
+    guard !clean.isEmpty, !clean.contains("..") else { return nil }
+    let url = clean.reduce(root) { $0.appendingPathComponent($1) }
+    return url.standardizedFileURL.path.hasPrefix(root.standardizedFileURL.path) ? url : nil
+  }
+
+  private func transcriptURL(notebook: String, audio: String) throws -> URL {
+    let name = (audio as NSString).lastPathComponent
+    let stem = (name as NSString).deletingPathExtension
+    guard !stem.isEmpty, !stem.hasPrefix("."), files.fileExists(atPath: notebookURL(notebook).path) else {
+      throw NotebookError.notFound(audio)
+    }
+    return notebookURL(notebook).appendingPathComponent(".maple/transcripts", isDirectory: true)
+      .appendingPathComponent(stem + ".json")
   }
 
   /// A file inside the notebook, by its path from the root (`Engineering/assets/3a7f2b.png`).

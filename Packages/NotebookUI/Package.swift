@@ -21,11 +21,16 @@ let package = Package(
       name: "NotebookUI",
       dependencies: [
         .product(name: "NotebookKit", package: "Notebook"),
-        .product(name: "NotebookEditor", package: "Notebook"), .product(name: "NotebookPaper", package: "Notebook"),
+        .product(name: "NotebookEditor", package: "Notebook"), .product(name: "NotebookPaper", package: "Notebook"), .product(name: "NotebookRecording", package: "Notebook"),
         .product(name: "MapleUI", package: "MapleUI"),
       ],
       resources: [.copy("Resources/Fonts")],
       swiftSettings: [.swiftLanguageMode(.v5)]
+    ),
+    .testTarget(
+      name: "NotebookUITests",
+      dependencies: ["NotebookUI", .product(name: "NotebookKit", package: "Notebook"),
+                     .product(name: "NotebookRecording", package: "Notebook")]
     ),
   ]
 )
