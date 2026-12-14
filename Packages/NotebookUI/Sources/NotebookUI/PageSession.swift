@@ -20,6 +20,17 @@ public final class PageSession: Identifiable {
   @ObservationIgnored var onReload: ((PageFile) -> Void)?
   /// Tells the editor its place in the stack changed.
   @ObservationIgnored var onPlace: (() -> Void)?
+  /// Asks the page to start recording at its cursor, as tapping Record does (Siri's
+  /// "Record a note"). Set once the editor has loaded the page.
+  @ObservationIgnored var onRecordNow: (() -> Void)? {
+    didSet { if onRecordNow != nil, recordWhenReady { recordWhenReady = false; onRecordNow?() } }
+  }
+  @ObservationIgnored private var recordWhenReady = false
+
+  /// Starts a recording on this page: now if its editor is ready, else once it is.
+  func recordNow() {
+    if let onRecordNow { onRecordNow() } else { recordWhenReady = true }
+  }
 
   init(page: NotebookPage, store: NotebookStore) {
     self.page = page

@@ -75,6 +75,7 @@ public final class NotebookStore {
   /// Opens a notebook straight onto a page: the one last open in it, or its first.
   public func open(notebook name: String) async {
     selectedNotebook = name
+    UserDefaults.standard.set(name, forKey: Self.lastNotebookKey)
     await reloadPages()
     let remembered = lastPage(in: name).flatMap { id in pages.first { $0.pageID == id } }
     guard let page = remembered ?? pages.first else { return }

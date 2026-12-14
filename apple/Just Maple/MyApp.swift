@@ -24,6 +24,7 @@ import SwiftUI
         guard store == nil else { return }
         let made = await NotebookStore.iCloud(container: "iCloud.app.justmaple.justmaple")
         store = made
+        made.becomeCurrent()
         // A recording the last run did not finish (the app was stopped mid-recording, or
         // the notebook could not be written) goes into its notebook now.
         PageRecorder.shared.resume(library: made.library)
@@ -35,6 +36,15 @@ import SwiftUI
           await made.reloadPages()
           made.selectedPage = String(open)
           made.path = [String(open[..<slash])]
+        }
+        // SIMCTL_CHILD_JM_RECORD="Notebook" runs Siri's "Record a note" there, and
+        // SIMCTL_CHILD_JM_STOP_AFTER=<seconds> its "Stop recording" after that long.
+        if let name = ProcessInfo.processInfo.environment["JM_RECORD"] {
+          try? await made.recordNote(in: name)
+          if let wait = ProcessInfo.processInfo.environment["JM_STOP_AFTER"].flatMap(Double.init) {
+            try? await Task.sleep(for: .seconds(wait))
+            _ = try? await PageRecorder.shared.stop()
+          }
         }
         // SIMCTL_CHILD_JM_TAP="Notebook" does what tapping that notebook's stack does.
         if let name = ProcessInfo.processInfo.environment["JM_TAP"] {

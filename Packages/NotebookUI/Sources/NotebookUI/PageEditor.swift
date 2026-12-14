@@ -74,6 +74,13 @@ public final class FilePageBridge: PageBridge {
   public override func load() async throws -> [String: Any] {
     let file = try await session.open()
     place()
+    // A page opened to record (Siri): ask once its editor is listening.
+    session.onRecordNow = nil
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .milliseconds(700))
+      guard let self, !self.isDismantled else { return }
+      self.session.onRecordNow = { [weak self] in self?.send("notebookrecordnow", detail: NSNull()) }
+    }
     return ["kind": "memo", "folder": session.folderAddress, "title": session.page.title,
             "content": file.content, "sha256": file.sha256, "nativePagePosition": true,
             "fullScreen": true, "chat": NSNull()]
