@@ -91,6 +91,9 @@ open class PageBridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDe
   open var opensLinksOutside: Bool { false }
   /// Where the page remembers which of its inner pages was open (one per account).
   open var pagePositionScope: String { "local" }
+  /// The page's own paper shows through the web view (a full-screen page). Off, the web
+  /// view keeps the system's background (a page inside a card).
+  open var transparentBackground: Bool { true }
   /// The largest image that can be pasted.
   open var imageByteLimit: Int { 20_000_000 }
 
@@ -144,23 +147,29 @@ open class PageBridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDe
     #if os(macOS)
     view.setAccessibilityLabel(accessibilityName)
     view.allowsMagnification = false
-    view.setValue(false, forKey: "drawsBackground")
+    if transparentBackground { view.setValue(false, forKey: "drawsBackground") }
     #else
     // The page's own pinch zooms its ink canvas (memo-pages design §3.3): the web view
     // never zooms itself, so the pinch reaches the page.
     view.scrollView.minimumZoomScale = 1
     view.scrollView.maximumZoomScale = 1
     view.scrollView.bouncesZoom = false
-    view.isOpaque = false
-    view.backgroundColor = .clear
+    if transparentBackground {
+      view.isOpaque = false
+      view.backgroundColor = .clear
+    }
     #endif
     view.navigationDelegate = self
     view.uiDelegate = self
     self.view = view
     view.load(URLRequest(url: Self.origin))
     revealIfReady()
+    viewMade(view)
     return view
   }
+
+  /// The web view is made and loading the editor.
+  open func viewMade(_ view: WKWebView) {}
 
   /// Lets the page go at once.
   open func dismantle(_ view: WKWebView) {
