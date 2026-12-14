@@ -8,7 +8,7 @@ import PackageDescription
 
 let package = Package(
   name: "NotebookUI",
-  platforms: [.macOS(.v14), .iOS(.v17)],
+  platforms: [.macOS("27.0"), .iOS("27.0")],  // Just Maple only: on-device models and Private Cloud Compute
   products: [
     .library(name: "NotebookUI", targets: ["NotebookUI"]),
   ],

@@ -238,6 +238,63 @@ public actor NotebookLibrary {
     throw NotebookError.exists("assets/" + digest)
   }
 
+  // MARK: Search
+
+  public struct Match: Sendable, Equatable {
+    public let page: NotebookPage
+    /// The words around the first place the query was found (or the page's opening).
+    public let excerpt: String
+  }
+
+  /// Pages in every notebook with any of the query's words in their title, notebook name
+  /// or text, best first (the most words found, then the newest). Transcripts of a
+  /// page's recordings count as its text.
+  public func search(_ query: String, limit: Int = 8) throws -> [Match] {
+    let words = query.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 1 }
+    var found: [(match: Match, score: Int, date: String)] = []
+    for notebook in try notebooks() {
+      for page in try stack(of: notebook.name) {
+        guard let text = try? read(page).content else { continue }
+        let full = text + "\n" + transcripts(in: text, notebook: notebook.name)
+        let lower = full.lowercased(), title = (page.title + " " + notebook.name).lowercased()
+        if Self.isBlank(text) { continue }
+        // Each word found counts; in the title or the notebook's name, twice.
+        let score = words.reduce(0) { $0 + (title.contains($1) ? 2 : 0) + (lower.contains($1) ? 1 : 0) }
+        guard words.isEmpty || score > 0 else { continue }
+        let near = words.first { lower.contains($0) }
+        found.append((Match(page: page, excerpt: Self.excerpt(of: full, near: near)), score, page.created ?? ""))
+      }
+    }
+    return found.sorted { ($0.score, $0.date) > ($1.score, $1.date) }.prefix(limit).map(\.match)
+  }
+
+  /// A page's text for reading, with its recordings' transcripts after it.
+  public func text(of page: NotebookPage) throws -> String {
+    let content = try read(page).content
+    let heard = transcripts(in: content, notebook: page.notebook)
+    return heard.isEmpty ? content : content + "\n\nTranscripts:\n" + heard
+  }
+
+  private func transcripts(in text: String, notebook: String) -> String {
+    let sources = text.components(separatedBy: "\"src\":\"").dropFirst().compactMap { $0.split(separator: "\"").first }
+    return sources.compactMap { src -> String? in
+      guard src.hasSuffix(".m4a") || src.hasSuffix(".webm"),
+            let data = try? transcript(notebook: notebook, audio: String(src)),
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+      return json["text"] as? String
+    }.joined(separator: "\n")
+  }
+
+  static func excerpt(of text: String, near word: String?) -> String {
+    let body = text.components(separatedBy: "\n---\n").count > 1 && text.hasPrefix("---")
+      ? text.components(separatedBy: "\n---\n").dropFirst().joined(separator: "\n---\n") : text
+    let flat = body.replacingOccurrences(of: "\n", with: " ")
+    guard let word, let at = flat.lowercased().range(of: word) else { return String(flat.prefix(240)) }
+    let start = flat.index(at.lowerBound, offsetBy: -80, limitedBy: flat.startIndex) ?? flat.startIndex
+    let end = flat.index(at.upperBound, offsetBy: 160, limitedBy: flat.endIndex) ?? flat.endIndex
+    return String(flat[start..<end])
+  }
+
   // MARK: Transcripts
 
   /// A recording's transcript is kept beside its notebook, in `.maple/transcripts/<name>.json`

@@ -4,6 +4,7 @@
 // "Record a note in Just Maple"  opens a new page and records on it.
 // "Stop recording in Just Maple" stops and saves the recording.
 // "New note in Just Maple"       opens a notebook at its blank page.
+// "Ask Just Maple"               answers from the notes, on this device.
 // "Open <notebook> in Just Maple".
 
 import AppIntents
@@ -102,6 +103,21 @@ struct OpenNotebookIntent: OpenIntent {
   }
 }
 
+struct AskNotesIntent: AppIntent {
+  static let title: LocalizedStringResource = "Ask My Notes"
+  static let description = IntentDescription("Answers a question from your notebooks and recordings, on this device.")
+  static let supportedModes: IntentModes = .background
+
+  @Parameter(title: "Question", requestValueDialog: "What would you like to know?") var question: String
+
+  @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
+    let chat = try await NotebookStore.ready().chat
+    await chat.ask(question)
+    let answer = chat.messages.last?.text ?? "No answer."
+    return .result(value: answer, dialog: "\(answer)")
+  }
+}
+
 // MARK: Siri phrases (no setup needed)
 
 struct JustMapleShortcuts: AppShortcutsProvider {
@@ -118,6 +134,10 @@ struct JustMapleShortcuts: AppShortcutsProvider {
       "New note in \(.applicationName)",
       "New note in \(\.$notebook) in \(.applicationName)",
     ], shortTitle: "New Note", systemImageName: "square.and.pencil")
+    AppShortcut(intent: AskNotesIntent(), phrases: [
+      "Ask \(.applicationName)",
+      "Ask my notes in \(.applicationName)",
+    ], shortTitle: "Ask My Notes", systemImageName: "bubble.left")
     AppShortcut(intent: OpenNotebookIntent(), phrases: [
       "Open \(\.$target) in \(.applicationName)",
     ], shortTitle: "Open Notebook", systemImageName: "book.closed")

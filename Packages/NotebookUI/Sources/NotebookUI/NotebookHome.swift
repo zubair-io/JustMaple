@@ -150,6 +150,7 @@ struct Sheet: View {
 struct NotebookPageScreen: View {
   @Bindable var store: NotebookStore
   let notebook: String
+  @State private var chat: NotebookChat?
 
   var body: some View {
     Group {
@@ -189,7 +190,19 @@ struct NotebookPageScreen: View {
       ToolbarItem(placement: .primaryAction) {
         Button { Task { await store.newPage() } } label: { Label("New page", systemImage: "square.and.pencil") }
       }
+      ToolbarItem(placement: .primaryAction) {
+        Button { chat = store.chat } label: { Label("Ask your notes", systemImage: "bubble.left") }
+      }
     }
+    .sheet(item: $chat) { NotebookChatView(chat: $0) }
+    #if DEBUG
+    // Screenshots: SIMCTL_CHILD_JM_ASK="question" opens Ask and asks it.
+    .task {
+      guard let question = ProcessInfo.processInfo.environment["JM_ASK"], chat == nil else { return }
+      chat = store.chat
+      await store.chat.ask(question)
+    }
+    #endif
   }
 }
 

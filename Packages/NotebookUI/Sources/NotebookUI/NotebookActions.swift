@@ -51,6 +51,15 @@ extension NotebookStore {
     session.recordNow()
   }
 
+  /// The Ask conversation: one for the app, so it is still there when Ask opens again.
+  public var chat: NotebookChat {
+    if let made = Self.chats[ObjectIdentifier(self)] { return made }
+    let made = NotebookChat(library: library) { [weak self] in self?.session?.page }
+    Self.chats[ObjectIdentifier(self)] = made
+    return made
+  }
+  private static var chats: [ObjectIdentifier: NotebookChat] = [:]
+
   /// Opens a page found by search or Spotlight.
   public func show(notebook: String, page relative: String) async {
     await open(notebook: notebook)
