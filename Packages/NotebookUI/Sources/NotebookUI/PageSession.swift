@@ -27,6 +27,14 @@ public final class PageSession: Identifiable {
   }
   @ObservationIgnored private var recordWhenReady = false
 
+  /// The page's zoom in whole percent, and whether it is at Home: the side bar's Home.
+  public internal(set) var zoomPercent = 100
+  public internal(set) var atHome = true
+  /// Takes the page back to Home. Set by the editor.
+  @ObservationIgnored var onHome: (() -> Void)?
+  /// Back to Home: the page fits the screen again.
+  public func goHome() { onHome?() }
+
   /// Starts a recording on this page: now if its editor is ready, else once it is.
   func recordNow() {
     if let onRecordNow { onRecordNow() } else { recordWhenReady = true }

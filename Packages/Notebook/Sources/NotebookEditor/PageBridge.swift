@@ -120,6 +120,8 @@ open class PageBridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDe
   /// Recording on the page (recordStart, recordStop, recordState, recordSettled, recordTranscript).
   open func record(_ type: String, _ body: [String: Any]) async throws -> Any { throw PageUnsupported("Recording") }
   open func openChat() throws { throw PageUnsupported("Chat") }
+  /// The page's zoom in whole percent, and whether it is at Home: the app's Home button.
+  open func zoomed(percent: Int, home: Bool) {}
   /// A request answered at once, before SwiftUI can take the page down. Nil: answer it
   /// with the async methods above.
   open func respondNow(_ type: String, _ body: [String: Any]) throws -> Any? { nil }
@@ -202,6 +204,11 @@ open class PageBridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDe
     guard let view, loaded, !isDismantled else { return }
     view.callAsyncJavaScript("window.dispatchEvent(new CustomEvent(name, { detail }))",
                              arguments: ["name": event, "detail": detail], in: nil, in: .page) { Self.logFailure($0, event) }
+  }
+
+  /// Back to Home: the page fits the screen again (the app's Home button).
+  public func goHome() {
+    send("notebookhome", detail: true)
   }
 
   /// A version of the page from elsewhere: the editor shows it.
@@ -432,6 +439,9 @@ open class PageBridge: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDe
     case "openChat":
       try openChat()
       return NSNull()
+    case "zoom":
+      zoomed(percent: body["percent"] as? Int ?? 100, home: body["home"] as? Bool ?? true)
+      return NSNull()
     default:
       throw URLError(.unsupportedURL)
     }
@@ -483,11 +493,44 @@ public final class PageWebView: WKWebView {
   public override func didMoveToWindow() {
     super.didMoveToWindow()
     removeScribble()
+    removeFormBar()
   }
 
   public override func layoutSubviews() {
     super.layoutSubviews()
     removeScribble()
+    removeFormBar()
+  }
+
+  // MARK: No form bar over the keyboard
+
+  /// WebKit puts a bar over the keyboard (previous, next, Done) as for a web form. A page
+  /// is one text, so the bar has nothing to move between (Zubair 2026-12-15). WebKit has
+  /// no setting for it: the content view (the view that takes the keyboard) is given a
+  /// subclass whose accessory is nothing.
+  private func removeFormBar() {
+    for view in scrollView.subviews where String(describing: type(of: view)).hasPrefix("WKContent") {
+      guard let plain: AnyClass = object_getClass(view), !NSStringFromClass(plain).hasSuffix("_NoFormBar"),
+            let bare = Self.noFormBar(plain) else { continue }
+      object_setClass(view, bare)
+      view.reloadInputViews()
+    }
+  }
+
+  private static var noFormBarClasses: [String: AnyClass] = [:]
+
+  private static func noFormBar(_ base: AnyClass) -> AnyClass? {
+    let name = NSStringFromClass(base) + "_NoFormBar"
+    if let made = noFormBarClasses[name] ?? NSClassFromString(name) { return made }
+    guard let made = objc_allocateClassPair(base, name, 0) else { return nil }
+    let nothing: @convention(block) (AnyObject) -> AnyObject? = { _ in nil }
+    for selector in [#selector(getter: UIResponder.inputAccessoryView), #selector(getter: UIResponder.inputAccessoryViewController)] {
+      guard let method = class_getInstanceMethod(base, selector) else { continue }
+      class_addMethod(made, selector, imp_implementationWithBlock(nothing), method_getTypeEncoding(method))
+    }
+    objc_registerClassPair(made)
+    noFormBarClasses[name] = made
+    return made
   }
 
   /// WebKit's content view sits directly in the scroll view; it (re)installs its

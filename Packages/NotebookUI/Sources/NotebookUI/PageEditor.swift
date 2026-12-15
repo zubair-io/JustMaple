@@ -49,6 +49,12 @@ public final class FilePageBridge: PageBridge {
     super.init()
     session.onReload = { [weak self] file in self?.reload(content: file.content, sha256: file.sha256) }
     session.onPlace = { [weak self] in self?.place() }
+    session.onHome = { [weak self] in self?.goHome() }
+  }
+
+  public override func zoomed(percent: Int, home: Bool) {
+    session.zoomPercent = percent
+    session.atHome = home
   }
 
   public override var opensLinksOutside: Bool { true }
@@ -83,7 +89,7 @@ public final class FilePageBridge: PageBridge {
     }
     return ["kind": "memo", "folder": session.folderAddress, "title": session.page.title,
             "content": file.content, "sha256": file.sha256, "nativePagePosition": true,
-            "fullScreen": true, "chat": NSNull()]
+            "fullScreen": true, "chat": NSNull(), "nativeHome": true]
   }
 
   public override func changed(_ content: String, base: String?) async throws {

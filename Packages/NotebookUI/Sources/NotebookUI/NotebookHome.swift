@@ -159,17 +159,30 @@ struct NotebookPageScreen: View {
       if let session = store.session {
         PageEditor(session: session)
           .id(session.id)
-          .ignoresSafeArea(.container, edges: .bottom)
+          // The paper runs under the bar too: the page keeps its own text clear of it.
+          .ignoresSafeArea(.container, edges: [.top, .bottom])
       } else {
         Quiet(text: "Opening…")
       }
     }
     .background(Airport.base)
+    // Named for the back stack and VoiceOver, but not shown over the page: the page's
+    // own title is the screen's one title (Airport).
     .navigationTitle(notebook)
+    .toolbar(removing: .title)
     #if os(iOS)
     .navigationBarTitleDisplayMode(.inline)
     #endif
     .toolbar {
+      // Home and the zoom, in the side bar instead of over the page (Zubair 2026-12-15).
+      ToolbarItem(placement: .primaryAction) {
+        let session = store.session
+        Button { session?.goHome() } label: {
+          Label(session.map { $0.atHome ? "Home" : "Home, \($0.zoomPercent) %" } ?? "Home", systemImage: "house")
+        }
+        .disabled(session?.atHome ?? true)
+        .accessibilityValue(session.map { "\($0.zoomPercent) %" } ?? "")
+      }
       ToolbarItem(placement: .primaryAction) {
         Menu {
           ForEach(Array(store.pages.enumerated()), id: \.element.id) { index, page in
