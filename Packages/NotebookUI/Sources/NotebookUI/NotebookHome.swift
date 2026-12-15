@@ -27,7 +27,8 @@ public struct NotebookHome: View {
     // and over it on a phone (Zubair 2026-12-15).
     .inspector(isPresented: $store.chatShown) {
       NotebookChatView(chat: store.chat) { store.chatShown = false }
-        .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
+        // A secondary panel, never half the screen: about a third of an open Duo.
+        .inspectorColumnWidth(min: 280, ideal: 296, max: 320)
     }
     .tint(Airport.ink)
     .environment(\.paperStyle, PaperStyle(paper: Airport.base, ink: Airport.ink, edge: Airport.ink.opacity(0.16), dashedEdge: Airport.ink3))
