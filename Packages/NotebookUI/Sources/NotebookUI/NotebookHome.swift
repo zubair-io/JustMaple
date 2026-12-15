@@ -13,16 +13,14 @@ public struct NotebookHome: View {
   @Bindable var store: NotebookStore
   @State private var naming = false
   @State private var newName = ""
-  @Namespace private var zoom
 
   public init(store: NotebookStore) { self.store = store }
 
   public var body: some View {
     NavigationStack(path: $store.path) {
-      NotebookShelf(store: store, naming: $naming, zoom: zoom)
+      NotebookShelf(store: store, naming: $naming)
         .navigationDestination(for: String.self) { name in
           NotebookPageScreen(store: store, notebook: name)
-            .zoomIn(from: name, in: zoom)
         }
     }
     .tint(Airport.ink)
@@ -46,7 +44,6 @@ public struct NotebookHome: View {
 struct NotebookShelf: View {
   let store: NotebookStore
   @Binding var naming: Bool
-  let zoom: Namespace.ID
   private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 24, alignment: .top)]
 
   var body: some View {
@@ -56,7 +53,6 @@ struct NotebookShelf: View {
           Button { Task { await store.open(notebook: notebook.name) } } label: {
             VStack(alignment: .leading, spacing: 12) {
               NotebookCover(pages: store.previews[notebook.name] ?? [])
-                .zoomSource(notebook.name, in: zoom)
               VStack(alignment: .leading, spacing: 2) {
                 Text(notebook.name).airport(Airport.T.heading).foregroundStyle(Airport.ink1)
                   .lineLimit(2).multilineTextAlignment(.leading)
@@ -235,24 +231,5 @@ struct Quiet: View {
       .foregroundStyle(Airport.ink3)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Airport.base)
-  }
-}
-
-/// The notebook grows out of its stack when it opens (iOS 18 and later).
-extension View {
-  @ViewBuilder func zoomIn(from id: String, in namespace: Namespace.ID) -> some View {
-    #if os(iOS)
-    if #available(iOS 18, *) { navigationTransition(.zoom(sourceID: id, in: namespace)) } else { self }
-    #else
-    self
-    #endif
-  }
-
-  @ViewBuilder func zoomSource(_ id: String, in namespace: Namespace.ID) -> some View {
-    #if os(iOS)
-    if #available(iOS 18, *) { matchedTransitionSource(id: id, in: namespace) } else { self }
-    #else
-    self
-    #endif
   }
 }
