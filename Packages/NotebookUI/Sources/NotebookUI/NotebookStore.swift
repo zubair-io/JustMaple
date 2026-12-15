@@ -21,8 +21,10 @@ public final class NotebookStore {
   public private(set) var previews: [String: [PagePreview]] = [:]
   /// The screens open over the notebooks: the notebook whose page is shown.
   public var path: [String] = [] {
-    didSet { if path.isEmpty && !oldValue.isEmpty { selectedPage = nil } }
+    didSet { if path.isEmpty && !oldValue.isEmpty { selectedPage = nil; chatShown = false } }
   }
+  /// The Ask panel is open beside the page (Zubair 2026-12-15).
+  public var chatShown = false
   public var selectedPage: NotebookPage.ID? {
     didSet { if selectedPage != oldValue { openSelected() } }
   }

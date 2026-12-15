@@ -23,6 +23,12 @@ public struct NotebookHome: View {
           NotebookPageScreen(store: store, notebook: name)
         }
     }
+    // Ask is a panel beside the page where there is room (an open Duo, an iPad, a Mac),
+    // and over it on a phone (Zubair 2026-12-15).
+    .inspector(isPresented: $store.chatShown) {
+      NotebookChatView(chat: store.chat) { store.chatShown = false }
+        .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
+    }
     .tint(Airport.ink)
     .environment(\.paperStyle, PaperStyle(paper: Airport.base, ink: Airport.ink, edge: Airport.ink.opacity(0.16), dashedEdge: Airport.ink3))
     .alert("New notebook", isPresented: $naming) {
@@ -146,7 +152,6 @@ struct Sheet: View {
 struct NotebookPageScreen: View {
   @Bindable var store: NotebookStore
   let notebook: String
-  @State private var chat: NotebookChat?
 
   var body: some View {
     Group {
@@ -187,15 +192,14 @@ struct NotebookPageScreen: View {
         Button { Task { await store.newPage() } } label: { Label("New page", systemImage: "square.and.pencil") }
       }
       ToolbarItem(placement: .primaryAction) {
-        Button { chat = store.chat } label: { Label("Ask your notes", systemImage: "bubble.left") }
+        Button { store.chatShown.toggle() } label: { Label("Ask your notes", systemImage: "bubble.left") }
       }
     }
-    .sheet(item: $chat) { NotebookChatView(chat: $0) }
     #if DEBUG
     // Screenshots: SIMCTL_CHILD_JM_ASK="question" opens Ask and asks it.
     .task {
-      guard let question = ProcessInfo.processInfo.environment["JM_ASK"], chat == nil else { return }
-      chat = store.chat
+      guard let question = ProcessInfo.processInfo.environment["JM_ASK"], !store.chatShown else { return }
+      store.chatShown = true
       await store.chat.ask(question)
     }
     #endif

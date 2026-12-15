@@ -165,7 +165,16 @@ public final class FilePageBridge: PageBridge {
       guard parts.count >= 2 else { throw URLError(.badURL) }
       let src = parts.suffix(2).joined(separator: "/")
       switch await PageTranscriber.shared.state(notebook: parts[0], src: src, in: library) {
-      case .ready(let text): return ["state": "ready", "text": text] as [String: Any]
+      case .ready(let found):
+        // The panel lights each word as it is said: the segments, with their words' times.
+        let segments = found.segments.map { segment -> [String: Any] in
+          var out: [String: Any] = ["start": segment.start, "end": segment.end, "text": segment.text]
+          if let words = segment.words {
+            out["words"] = words.map { ["text": $0.text, "start": $0.start, "end": $0.end] as [String: Any] }
+          }
+          return out
+        }
+        return ["state": "ready", "text": found.text, "segments": segments] as [String: Any]
       case .pending: return ["state": "pending", "text": NSNull()] as [String: Any]
       case .none:
         // Made on the device: start it now if it was never made (an older recording).

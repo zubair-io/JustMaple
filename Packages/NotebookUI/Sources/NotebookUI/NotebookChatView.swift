@@ -1,4 +1,5 @@
-// NotebookChatView.swift: the Ask sheet. Questions in ink on the right, answers from
+// NotebookChatView.swift: the Ask panel (beside the page when there is room, Zubair
+// 2026-12-15; over it on a phone). Questions in ink on the right, answers from
 // the notes on the left; no bubbles, as the rest of Just Maple (Airport: the content is
 // the interface).
 
@@ -10,8 +11,13 @@ public struct NotebookChatView: View {
   @State private var cloud = NotebookChat.useCloud
   @FocusState private var typing: Bool
   @Environment(\.dismiss) private var dismiss
+  /// Closes the panel; without it, Close dismisses the view's presentation.
+  private let close: (() -> Void)?
 
-  public init(chat: NotebookChat) { self.chat = chat }
+  public init(chat: NotebookChat, close: (() -> Void)? = nil) {
+    self.chat = chat
+    self.close = close
+  }
 
   public var body: some View {
     NavigationStack {
@@ -61,12 +67,14 @@ public struct NotebookChatView: View {
         .padding(.vertical, Airport.space[1])
         .background(Airport.raised)
       }
-      .navigationTitle("Ask")
+      .navigationTitle("Chat: Your notes")
       #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
       #endif
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) {
+          Button { if let close { close() } else { dismiss() } } label: { Label("Close", systemImage: "xmark") }
+        }
         ToolbarItem(placement: .primaryAction) {
           Menu {
             Button("Start Over", systemImage: "arrow.counterclockwise") { chat.clear() }

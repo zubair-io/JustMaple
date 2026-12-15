@@ -20,17 +20,25 @@ public final class PageTranscriber {
   public static let shared = PageTranscriber()
 
   public struct Transcript: Codable, Sendable, Equatable {
+    /// One word and when it was said, for the page's Recording panel.
+    public struct Word: Codable, Sendable, Equatable {
+      public let text: String
+      public let start: Double
+      public let end: Double
+    }
     public struct Segment: Codable, Sendable, Equatable {
       public let start: Double
       public let end: Double
       public let text: String
+      /// Absent from transcripts made before words were timed, and from the server's.
+      public var words: [Word]? = nil
     }
     public let text: String
     public let segments: [Segment]
   }
 
   public enum State: Equatable {
-    case ready(String), pending, none
+    case ready(Transcript), pending, none
   }
 
   /// Transcripts being made, by "<notebook>/<audio>".
@@ -60,7 +68,7 @@ public final class PageTranscriber {
   public func state(notebook: String, src: String, in library: NotebookLibrary) async -> State {
     if let data = try? await library.transcript(notebook: notebook, audio: src),
        let found = try? JSONDecoder().decode(Transcript.self, from: data) {
-      return .ready(found.text)
+      return .ready(found)
     }
     return running.contains(notebook + "/" + src) ? .pending : .none
   }
@@ -93,7 +101,15 @@ public final class PageTranscriber {
       for try await result in transcriber.results {
         let text = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { continue }
-        segments.append(.init(start: result.range.start.seconds, end: result.range.end.seconds, text: text))
+        // Each word's time, so the panel lights the word being said.
+        var words: [Transcript.Word] = []
+        for run in result.text.runs {
+          guard let range = run.audioTimeRange else { continue }
+          let word = String(result.text[run.range].characters).trimmingCharacters(in: .whitespacesAndNewlines)
+          if !word.isEmpty { words.append(.init(text: word, start: range.start.seconds, end: range.end.seconds)) }
+        }
+        segments.append(.init(start: result.range.start.seconds, end: result.range.end.seconds, text: text,
+                              words: words.isEmpty ? nil : words))
       }
       return segments
     }
