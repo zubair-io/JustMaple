@@ -94,4 +94,23 @@ import Testing
     #expect(bytes == Data([1, 2, 3]))
     #expect(try await library.file(at: ["..", "etc"]) == nil)
   }
+
+  @Test func notebooksMadeBeforeICloudMoveInAndNothingIsReplaced() async throws {
+    let local = root.appendingPathComponent("local"), cloud = root.appendingPathComponent("cloud")
+    let before = NotebookLibrary(root: local), after = NotebookLibrary(root: cloud)
+    try await before.createNotebook(named: "Paris")
+    try await before.createNotebook(named: "Notes")
+    try await after.createNotebook(named: "Notes")
+    let mine = try await before.stack(of: "Notes")[0]
+    let file = try await before.read(mine)
+    _ = try await before.save(file.content + "Written offline\n", to: mine, expected: file.sha256)
+
+    #expect(try await after.takeNotebooks(from: local).sorted() == ["Notes 2", "Paris"])
+    #expect(try await after.notebooks().map(\.name).sorted() == ["Notes", "Notes 2", "Paris"])
+    #expect(try await before.notebooks().isEmpty)
+    let moved = try await after.stack(of: "Notes 2")[0]
+    #expect(try await after.read(moved).content.hasSuffix("Written offline\n"))
+    #expect(try await after.takeNotebooks(from: local).isEmpty)
+    #expect(try await after.takeNotebooks(from: root.appendingPathComponent("nowhere")).isEmpty)
+  }
 }

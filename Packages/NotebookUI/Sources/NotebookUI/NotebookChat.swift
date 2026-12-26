@@ -1,6 +1,6 @@
 // NotebookChat.swift: ask questions about your notes, answered by Apple's language model
-// on this device. Nothing leaves the phone unless the person turns on Private Cloud
-// Compute (`useCloud`, off by default), Apple's larger model on its servers.
+// on this device. Nothing leaves the device. Private Cloud Compute, Apple's larger model
+// on its servers, is built but not offered yet (`cloudAllowed`).
 //
 // 1. A question goes to the model with two tools: search the notebooks (titles, text
 //    and recordings' transcripts) and read one page.
@@ -27,10 +27,15 @@ public final class NotebookChat: Identifiable {
   public private(set) var messages: [Message] = []
   public private(set) var busy = false
 
+  /// Apple gives Private Cloud Compute only to apps with its managed entitlement
+  /// (com.apple.developer.private-cloud-compute, requested by the account holder). Turn
+  /// this on in the same change that adds the entitlement.
+  public static let cloudAllowed = false
+
   /// Use Apple's Private Cloud Compute model, not the one on this device. Off unless
   /// turned on in the chat's menu.
   public static var useCloud: Bool {
-    get { UserDefaults.standard.bool(forKey: "jm.chat.cloud") }
+    get { cloudAllowed && UserDefaults.standard.bool(forKey: "jm.chat.cloud") }
     set { UserDefaults.standard.set(newValue, forKey: "jm.chat.cloud") }
   }
 

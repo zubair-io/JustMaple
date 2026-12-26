@@ -1,0 +1,62 @@
+# Releases the version on main, the way Maple does: tag it, then open a pull request for
+# the next version. The tag starts Xcode Cloud's Release workflow, which archives the
+# iPhone and Mac apps and sends them to App Store Connect. Nothing here submits an app
+# for review or puts it on the App Store. Steps: docs/releases.md.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      next_version:
+        description: 'Next version (blank adds one to the last number)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/apple.yml
+
+  release:
+    name: Tag this version and open the next one
+    needs: validate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NEXT_VERSION: ${{ inputs.next_version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Tag and prepare the next version
+        id: release
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 tools/release.py "$GITHUB_SHA" "$NEXT_VERSION" >> "$GITHUB_OUTPUT"
+      - name: Open the next version's pull request
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          NEXT: ${{ steps.release.outputs.next }}
+          BRANCH: ${{ steps.release.outputs.branch }}
+        run: |
+          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq length)" = 0 ]; then
+            gh pr create --head "$BRANCH" --base main --title "Start version $NEXT" \
+              --body "Version $VERSION is tagged. App Store Connect refuses more builds of a released version, so main moves to $NEXT."
+          fi
+          # A pull request opened with this token does not start its own checks.
+          gh workflow run apple.yml --ref "$BRANCH"

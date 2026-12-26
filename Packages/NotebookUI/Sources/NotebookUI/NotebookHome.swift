@@ -220,23 +220,35 @@ struct NotebookPageScreen: View {
   }
 }
 
-/// Where the notebooks are, and the last problem in words (never in red).
+/// Where the notebooks are, the last problem in words (never in red), and About.
 struct Footer: View {
   let store: NotebookStore
+  @State private var aboutShown = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      if let problem = store.problem {
+      ForEach([store.problem, store.leftBehind].compactMap { $0 }, id: \.self) { problem in
         Label(problem, systemImage: "exclamationmark.circle")
           .airport(Airport.T.callout).foregroundStyle(Airport.ink1)
       }
-      Label(store.placeName, systemImage: store.placeName == "iCloud Drive" ? "icloud" : "iphone")
-        .airport(Airport.T.label).foregroundStyle(Airport.ink3)
+      HStack {
+        Label(store.placeName, systemImage: store.placeName == "iCloud Drive" ? "icloud" : "iphone")
+          .airport(Airport.T.label).foregroundStyle(Airport.ink3)
+        Spacer()
+        Button { aboutShown = true } label: {
+          Text("About").airport(Airport.T.label).foregroundStyle(Airport.ink2)
+            .frame(minWidth: Airport.target, minHeight: Airport.target, alignment: .trailing)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("About Just Maple")
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, 20)
-    .padding(.vertical, 12)
+    .padding(.vertical, 2)
     .background(Airport.base)
+    .sheet(isPresented: $aboutShown) { AboutView() }
   }
 }
 

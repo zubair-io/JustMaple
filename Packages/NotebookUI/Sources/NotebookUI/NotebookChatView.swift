@@ -78,7 +78,7 @@ public struct NotebookChatView: View {
         ToolbarItem(placement: .primaryAction) {
           Menu {
             Button("Start Over", systemImage: "arrow.counterclockwise") { chat.clear() }
-            Toggle("Use Private Cloud Compute", isOn: $cloud)
+            if NotebookChat.cloudAllowed { Toggle("Use Private Cloud Compute", isOn: $cloud) }
           } label: { Label("More", systemImage: "ellipsis") }
         }
       }

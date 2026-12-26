@@ -15,6 +15,8 @@ public final class NotebookStore {
   public private(set) var loaded = false
   /// The last thing that went wrong, in words; cleared by the next success.
   public var problem: String?
+  /// Notebooks made before iCloud was on that could not move into it, in words.
+  public private(set) var leftBehind: String?
 
   public var selectedNotebook: String?
   /// Each notebook's paper stack, from the page it opens on.
@@ -44,15 +46,19 @@ public final class NotebookStore {
   }
 
   /// Just Maple's notebooks root: Documents in the app's iCloud container, or the app's
-  /// own Documents when iCloud is off (they stay on the device until it is on).
+  /// own Documents when iCloud is off. Notebooks made while it was off move into iCloud
+  /// the first time the app starts with it on.
   public static func iCloud(container: String) async -> NotebookStore {
+    let local = URL.documentsDirectory.appendingPathComponent("Notebooks", isDirectory: true)
     let found = await Task.detached {
       FileManager.default.url(forUbiquityContainerIdentifier: container)?.appendingPathComponent("Documents", isDirectory: true)
     }.value
-    if let found { return NotebookStore(root: found, ubiquitous: true) }
-    let local = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent("Notebooks", isDirectory: true)
-    return NotebookStore(root: local, ubiquitous: false)
+    guard let found else { return NotebookStore(root: local, ubiquitous: false) }
+    let store = NotebookStore(root: found, ubiquitous: true)
+    do { try await store.library.takeNotebooks(from: local) } catch {
+      store.leftBehind = "Some notebooks are still only on this device: \(error.localizedDescription) Just Maple tries again the next time it opens."
+    }
+    return store
   }
 
   public func start() async {
