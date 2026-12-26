@@ -18,9 +18,13 @@ else:
     for name in ("UserDefaults", "FileTimestamp"):
         if f"NSPrivacyAccessedAPICategory{name}" not in used:
             problems.append(f"the privacy manifest does not declare {name}")
-for key in ("CFBundleShortVersionString", "NSMicrophoneUsageDescription", "NSUbiquitousContainers", "CFBundleIconName"):
+for key in ("CFBundleShortVersionString", "NSMicrophoneUsageDescription", "NSUbiquitousContainers"):
     if not info.get(key):
         problems.append(f"Info.plist has no {key}")
+# iPhone builds name the icon inside CFBundleIcons, Mac builds at the top.
+icon = info if mac else info.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon", {})
+if not icon.get("CFBundleIconName"):
+    problems.append("Info.plist names no app icon")
 if info.get("CFBundleIdentifier") != "app.justmaple.JustMaple":
     problems.append(f"the bundle ID is {info.get('CFBundleIdentifier')}")
 if not list(resources.rglob("NotebookEditor/editor.js")):
