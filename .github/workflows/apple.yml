@@ -1,0 +1,56 @@
+# Tests and builds for Just Maple, on every pull request and before a release. Xcode
+# Cloud makes the signed TestFlight and App Store builds; this makes sure a change that
+# doesn't compile for iPhone or Mac never reaches it.
+name: apple
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Package tests
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: true
+      - run: xcodebuild -version && swift --version
+      - name: Notebook
+        working-directory: Packages/Notebook
+        run: swift test
+      - name: NotebookUI
+        working-directory: Packages/NotebookUI
+        run: swift test
+
+  build:
+    name: Build (${{ matrix.platform }})
+    runs-on: xcode-27
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [iOS, macOS]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: true
+      - name: Release build, unsigned
+        run: |
+          xcodebuild -project apple/JustMaple.xcodeproj -scheme JustMaple -configuration Release \
+            -destination 'generic/platform=${{ matrix.platform }}' -derivedDataPath "$RUNNER_TEMP/build" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: What App Review needs is in the app
+        run: |
+          app="$(find "$RUNNER_TEMP/build/Build/Products" -maxdepth 2 -name 'Just Maple.app' -print -quit)"
+          test -n "$app"
+          python3 tools/check-app.py "$app"

@@ -53,6 +53,24 @@ public actor NotebookLibrary {
     return Notebook(name: name, url: url, archived: false, pages: 1, modified: Date())
   }
 
+  /// Moves every notebook in the folder `other` into this library, for notebooks made
+  /// before iCloud was on. A name already taken here gets a number, so nothing is merged
+  /// or replaced. Returns the names they have now.
+  @discardableResult
+  public func takeNotebooks(from other: URL) throws -> [String] {
+    guard files.fileExists(atPath: other.path) else { return [] }
+    try files.createDirectory(at: root, withIntermediateDirectories: true)
+    var taken: [String] = []
+    for url in try files.contentsOfDirectory(at: other, includingPropertiesForKeys: [.isDirectoryKey]) {
+      guard !url.lastPathComponent.hasPrefix("."),
+            (try url.resourceValues(forKeys: [.isDirectoryKey])).isDirectory == true else { continue }
+      let name = try freeName(for: url.lastPathComponent, in: root, suffix: "")
+      try coordinatedMove(url, to: root.appendingPathComponent(name, isDirectory: true))
+      taken.append(name)
+    }
+    return taken
+  }
+
   // MARK: The stack
 
   /// The notebook's pages in stack order: those `pageOrder` lists, then the rest by
@@ -451,14 +469,14 @@ public actor NotebookLibrary {
   }
 
   private func keepConflictingVersions(of page: NotebookPage) throws {
-    guard let versions = NSFileVersion.unresolvedConflictVersionsOfItem(at: page.url), !versions.isEmpty else { return }
-    for version in versions {
-      if let data = try? Data(contentsOf: version.url), let text = String(data: data, encoding: .utf8) {
-        _ = try keepCopy(of: text, beside: page)
-      }
+    for version in NSFileVersion.unresolvedConflictVersionsOfItem(at: page.url) ?? [] {
+      // A version that can't be read (not on this device yet) stays unresolved and is
+      // tried again at the next read: resolving it would drop that edit.
+      guard let data = try? Data(contentsOf: version.url), let text = String(data: data, encoding: .utf8) else { continue }
+      _ = try keepCopy(of: text, beside: page)
       version.isResolved = true
+      try? version.remove()
     }
-    try NSFileVersion.removeOtherVersionsOfItem(at: page.url)
   }
 
   private func readMeta(_ notebook: URL) -> [String: Any] {
