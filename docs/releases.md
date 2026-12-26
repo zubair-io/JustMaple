@@ -23,10 +23,14 @@ If a run fails, run its failed jobs again: it keeps the same commit and never mo
 
 It is set up in App Store Connect, not in this repository:
 
-- Start condition: tag changes, tags beginning with `v`. No branch or pull request start.
+- Start condition: tag changes, tags beginning with `v`. It can also be started by hand, from
+  such a tag, if a new tag doesn't start it. No push to a branch or pull request starts it.
 - Clean build, with the same Xcode version as `Internal TestFlight Build`.
-- Two archive actions for the `JustMaple` scheme, iOS and macOS, each with deployment
-  preparation "TestFlight and App Store".
+- Two archive actions for the `JustMaple` scheme, iOS and macOS, each with distribution
+  preparation "App Store Connect".
+
+All of the team's apps share one monthly allowance of Xcode Cloud hours. When it is used up,
+builds are cancelled within seconds and the build's page says "Usage Limit Reached".
 
 ## Before the first release
 
